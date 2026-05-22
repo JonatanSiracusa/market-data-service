@@ -35,11 +35,6 @@ mds/
 # Git msgs
 commit_msg.txt
 
-# Imágenes generadas
-*.png
-vp_*.png
-*.svg
-*.jpg
 
 # Variables de entorno
 .env
