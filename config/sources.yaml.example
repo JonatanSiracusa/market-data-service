@@ -1,0 +1,10 @@
+etrade_ar:
+  enabled: true
+  dde_server:   "YOUR_DDE_SERVER"    # ej: veta_JavaDdeServer
+  dde_topic:    "YOUR_DDE_TOPIC"     # ej: MyTopic
+  dde_field_price:  "lst"
+  dde_field_volume: "voln"
+  poll_interval_s:  0.1
+  stale_timeout_s:  30.0
+  size_multiplier:  10
+

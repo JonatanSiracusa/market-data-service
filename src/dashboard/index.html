@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MDS Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root {
+  --bg:#0d0f14;--bg2:#13151c;--bg3:#1a1d27;--bg4:#20222f;
+  --border:#252836;--text:#cdd6f4;--muted:#6c7086;
+  --buy:#26a69a;--sell:#ef5350;--accent:#7b8cde;--amber:#e0b040;
+  --panel-r:6px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono','Fira Code',monospace;font-size:12px;height:100vh;overflow:hidden;display:flex;flex-direction:column;user-select:none;}
+
+/* TOPBAR */
+#topbar{height:52px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 12px;flex-shrink:0;z-index:100;}
+.logo{font-size:11px;font-weight:700;letter-spacing:.15em;color:var(--accent);}
+.sep{width:1px;height:24px;background:var(--border);flex-shrink:0;}
+select.ctrl{background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:13px;font-weight:600;padding:3px 8px;border-radius:4px;cursor:pointer;outline:none;}
+select.ctrl:focus{border-color:var(--accent);}
+#last-price{font-size:20px;font-weight:700;min-width:90px;transition:color .2s;}
+.up{color:var(--buy);}.down{color:var(--sell);}.flat{color:var(--text);}
+.pos{color:var(--buy);}.neg{color:var(--sell);}
+.bid-ask{font-size:11px;color:var(--muted);}
+.bid-ask .b{color:var(--buy);}.bid-ask .a{color:var(--sell);}
+.hstat{display:flex;flex-direction:column;gap:1px;}
+.hstat-l{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);}
+.hstat-v{font-size:12px;font-weight:600;}
+
+/* RELOJ */
+.clock-group{display:flex;flex-direction:column;gap:2px;}
+.clock-row{display:flex;align-items:center;gap:5px;}
+.clock-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);min-width:36px;}
+.clock-val{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.03em;}
+
+/* BADGES REDISEÑADOS */
+.badge-group{display:flex;align-items:center;gap:6px;}
+.badge{font-size:10px;padding:4px 10px;border-radius:4px;font-weight:700;letter-spacing:.04em;display:flex;align-items:center;gap:6px;white-space:nowrap;}
+.badge-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+/* Modo operacion — badge grande */
+.badge-live-mode{background:#0f2d0f;color:#5ddb5d;border:1px solid #2a6a2a;}
+.badge-live-mode .badge-dot{background:#5ddb5d;box-shadow:0 0 5px #5ddb5d;}
+.badge-replay-mode{background:#1a1a35;color:#8888ff;border:1px solid #3a3a7a;}
+.badge-replay-mode .badge-dot{background:#8888ff;animation:blink 1.2s step-end infinite;}
+.badge-wait{background:#2a2a1a;color:var(--amber);border:1px solid #4a4a1a;}
+.badge-wait .badge-dot{background:var(--amber);}
+@keyframes blink{50%{opacity:0;}}
+/* WS — badge pequeno */
+.badge-ws-on{background:#0a1f0a;color:#3aaa3a;border:1px solid #1a4a1a;padding:3px 7px;font-size:9px;}
+.badge-ws-off{background:#2a0a0a;color:#aa3a3a;border:1px solid #4a1a1a;padding:3px 7px;font-size:9px;}
+.badge-ws-wait{background:#2a2a1a;color:var(--amber);border:1px solid #3a3a1a;padding:3px 7px;font-size:9px;}
+.badge-dot-sm{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.badge-ws-on  .badge-dot-sm{background:#3aaa3a;box-shadow:0 0 3px #3aaa3a;}
+.badge-ws-off .badge-dot-sm{background:#aa3a3a;}
+.badge-ws-wait .badge-dot-sm{background:var(--amber);}
+
+/* OHLC LEGEND */
+#ohlc-legend{display:flex;align-items:center;gap:12px;padding:3px 10px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;flex-shrink:0;height:22px;}
+.ohlc-lbl{color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.06em;}
+.ohlc-o,.ohlc-h,.ohlc-l,.ohlc-c{font-weight:600;}
+.ohlc-h{color:var(--buy);}.ohlc-l{color:var(--sell);}
+.ohlc-sep{width:1px;height:12px;background:var(--border);}
+
+/* LAYOUT */
+#body{flex:1;display:flex;overflow:hidden;}
+
+/* SIDEBAR — expands on hover */
+#sidebar{
+  width:44px;background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;align-items:flex-start;
+  padding:8px 0;gap:4px;flex-shrink:0;overflow-y:auto;overflow-x:hidden;
+  transition:width .2s ease;
+}
+#sidebar:hover{width:160px;}
+.sb-btn{
+  width:100%;height:32px;border-radius:0 5px 5px 0;border:1px solid transparent;
+  border-left:none;background:transparent;color:var(--muted);cursor:pointer;
+  display:flex;align-items:center;gap:8px;padding:0 6px;
+  font-size:14px;transition:all .15s;white-space:nowrap;overflow:hidden;
+}
+.sb-btn:hover{color:var(--text);border-color:var(--border);border-left:none;background:var(--bg3);}
+.sb-btn.active{color:var(--accent);border-color:var(--accent);border-left:none;background:#1a1d2e;}
+.sb-btn .sb-icon{flex-shrink:0;width:20px;text-align:center;}
+.sb-label{
+  font-size:11px;font-weight:500;letter-spacing:.02em;
+  opacity:0;transition:opacity .15s .05s;pointer-events:none;
+}
+#sidebar:hover .sb-label{opacity:1;}
+.sb-sep{width:100%;height:1px;background:var(--border);margin:4px 0;}
+#canvas{flex:1;position:relative;overflow:auto;}
+
+/* PANELS */
+.panel{position:absolute;background:var(--bg2);border:1px solid var(--border);border-radius:var(--panel-r);display:flex;flex-direction:column;overflow:hidden;min-width:160px;min-height:100px;box-shadow:0 4px 24px #00000060;}
+.panel.hidden{display:none;}
+.ph{height:26px;background:var(--bg3);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 8px;gap:8px;cursor:grab;flex-shrink:0;}
+.ph:active{cursor:grabbing;}
+.ph-title{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);flex:1;pointer-events:none;}
+.ph-title strong{color:var(--text);font-weight:600;}
+.ph-close{width:16px;height:16px;border-radius:3px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;}
+.ph-close:hover{background:#3a1a1a;color:var(--sell);}
+.pb{flex:1;overflow:hidden;position:relative;min-height:0;}
+.resize{position:absolute;right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize;z-index:10;}
+.resize::after{content:'';position:absolute;right:2px;bottom:2px;width:6px;height:6px;border-right:2px solid var(--border);border-bottom:2px solid var(--border);}
+
+/* CHART */
+.chart-fill{width:100%;height:100%;}
+
+/* FOOTPRINT */
+.fp-wrap{width:100%;height:100%;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+
+/* TAPE */
+#tape-list{height:100%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+.tape-row{display:flex;align-items:center;gap:6px;padding:2px 10px;border-bottom:1px solid #1a1d27;font-size:11px;}
+.tape-row.buy{border-left:2px solid var(--buy);}.tape-row.sell{border-left:2px solid var(--sell);}.tape-row.unk{border-left:2px solid var(--border);}
+.tape-price{font-weight:600;min-width:64px;}.tape-size{color:var(--muted);min-width:68px;text-align:right;}
+.tape-side{min-width:36px;font-size:10px;text-transform:uppercase;}
+.tape-side.buy{color:var(--buy);}.tape-side.sell{color:var(--sell);}
+.tape-ts{color:var(--muted);font-size:10px;margin-left:auto;}
+
+/* ORDER FLOW */
+.of-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);height:100%;}
+.of-cell{background:var(--bg2);padding:10px 12px;display:flex;flex-direction:column;gap:3px;}
+.of-label{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);}
+.of-val{font-size:15px;font-weight:700;}
+.bsbar-wrap{grid-column:1/3;background:var(--bg2);padding:8px 12px;display:flex;flex-direction:column;gap:5px;}
+.bsbar{height:7px;border-radius:4px;overflow:hidden;background:var(--bg3);display:flex;}
+.bsbar-b{background:var(--buy);transition:width .3s;}.bsbar-s{background:var(--sell);flex:1;}
+.bsbar-labels{display:flex;justify-content:space-between;font-size:11px;font-weight:600;}
+
+/* SESSION STATS */
+.ss-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:1px;background:var(--border);height:100%;align-content:start;}
+.ss-cell{background:var(--bg2);padding:6px 10px;display:flex;flex-direction:column;gap:2px;min-width:0;}
+.ss-label{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ss-val{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* MULTI-SYMBOL */
+.msym-wrap{height:100%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+#msym-table{width:100%;border-collapse:collapse;}
+#msym-table thead th{position:sticky;top:0;background:var(--bg3);font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:5px 10px;text-align:right;border-bottom:1px solid var(--border);}
+#msym-table thead th:first-child{text-align:left;}
+#msym-table tbody tr{border-bottom:1px solid var(--bg3);}
+#msym-table tbody tr:hover{background:var(--bg3);}
+#msym-table td{padding:5px 10px;text-align:right;font-size:11px;}
+#msym-table td:first-child{text-align:left;font-weight:600;}
+
+/* ALERTS */
+#alert-list{height:100%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+.alert-row{padding:5px 10px;border-bottom:1px solid var(--bg3);display:flex;flex-direction:column;gap:2px;}
+.alert-row:hover{background:var(--bg3);}
+.alert-head{display:flex;align-items:center;gap:6px;}
+.alert-badge{font-size:9px;padding:2px 5px;border-radius:3px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+.badge-reg-bear{background:#2e1520;color:#f07080;}.badge-reg-bull{background:#152e20;color:#60d090;}
+.badge-hid-bear{background:#2e2010;color:#e09040;}.badge-hid-bull{background:#102020;color:#40c0b0;}
+.badge-stacked{background:#1a1a2e;color:var(--accent);}.badge-absorb{background:#1e1e10;color:#c0c040;}.badge-auction{background:#1e1020;color:#c060c0;}
+.alert-sym{font-size:10px;font-weight:600;}.alert-tf{font-size:10px;color:var(--muted);}.alert-ts{font-size:10px;color:var(--muted);margin-left:auto;}
+.alert-detail{font-size:10px;color:var(--muted);}
+
+/* REPLAY CONTROLS BAR */
+#replay-bar{height:34px;background:#12152a;border-bottom:1px solid #2a2a4a;display:flex;align-items:center;justify-content:space-between;padding:0 12px;flex-shrink:0;}
+.rbar-left{display:flex;align-items:center;gap:6px;}
+.rbar-right{display:flex;align-items:center;gap:8px;}
+.rbar-sep{width:1px;height:16px;background:#2a2a4a;margin:0 4px;}
+.rbar-lbl{font-size:10px;color:var(--muted);letter-spacing:.05em;}
+.rctl-btn{width:28px;height:24px;border-radius:4px;border:1px solid #3a3a6a;background:#1a1a35;color:#8888ff;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.rctl-btn:hover{background:#2a2a4a;border-color:#6666cc;}
+.rctl-btn.paused{color:var(--buy);border-color:#2a6a3a;background:#0f2d1a;}
+.rspeed-btn{padding:2px 8px;border-radius:3px;border:1px solid #2a2a4a;background:transparent;color:var(--muted);cursor:pointer;font-size:10px;font-family:inherit;font-weight:600;letter-spacing:.03em;transition:all .15s;}
+.rspeed-btn:hover{color:var(--text);border-color:#4a4a6a;}
+.rspeed-btn.active{background:#1a1a35;color:#8888ff;border-color:#5a5aaa;}
+
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <span class="logo">MDS</span>
+  <div class="sep"></div>
+  <select class="ctrl" id="sym-sel"></select>
+  <select class="ctrl" id="tf-sel"></select>
+  <div class="sep"></div>
+  <div>
+    <div id="last-price" class="flat">—</div>
+    <div class="bid-ask">compra <span class="b" id="bid">—</span> · venta <span class="a" id="ask">—</span></div>
+  </div>
+  <div class="sep"></div>
+  <div class="hstat"><span class="hstat-l">Delta</span><span class="hstat-v" id="h-delta">—</span></div>
+  <div class="hstat"><span class="hstat-l">Δ Acum.</span><span class="hstat-v" id="h-cumd">—</span></div>
+  <div class="hstat"><span class="hstat-l">Volumen</span><span class="hstat-v" id="h-vol">—</span></div>
+  <div class="hstat"><span class="hstat-l">Ticks</span><span class="hstat-v" id="h-ticks">—</span></div>
+  <div class="sep"></div>
+
+  <!-- RELOJ Y SESIÓN -->
+  <div class="clock-group">
+    <div class="clock-row">
+      <span class="clock-lbl">Ahora</span>
+      <span class="clock-val" id="clock-now">—</span>
+    </div>
+    <div class="clock-row" id="clock-session-row" style="display:none">
+      <span class="clock-lbl">Sesión</span>
+      <span class="clock-val" id="clock-session">—</span>
+    </div>
+  </div>
+  <div class="sep"></div>
+
+  <!-- BADGES -->
+  <div class="badge-group">
+    <span id="badge-mode" class="badge badge-wait">
+      <span class="badge-dot"></span>
+      <span id="badge-mode-text">Iniciando…</span>
+    </span>
+    <span id="badge-ws" class="badge badge-ws-off">
+      <span id="badge-ws-dot" class="badge-dot-sm"></span>
+      <span id="badge-ws-text">WS</span>
+    </span>
+  </div>
+</div>
+
+<!-- OHLC LEGEND -->
+<div id="ohlc-legend">
+  <span class="ohlc-lbl">A</span><span class="ohlc-o" id="leg-o">—</span>
+  <span class="ohlc-sep"></span>
+  <span class="ohlc-lbl">M</span><span class="ohlc-h" id="leg-h">—</span>
+  <span class="ohlc-sep"></span>
+  <span class="ohlc-lbl">m</span><span class="ohlc-l" id="leg-l">—</span>
+  <span class="ohlc-sep"></span>
+  <span class="ohlc-lbl">C</span><span class="ohlc-c" id="leg-c">—</span>
+  <span class="ohlc-sep"></span>
+  <span class="ohlc-lbl">Vol</span><span id="leg-v" style="font-weight:600">—</span>
+  <span class="ohlc-sep"></span>
+  <span class="ohlc-lbl">Δ</span><span id="leg-d" style="font-weight:600">—</span>
+</div>
+
+<!-- REPLAY CONTROLS (solo visible en modo replay) -->
+<div id="replay-bar" style="display:none">
+  <div class="rbar-left">
+    <button class="rctl-btn" id="rbtn-pause" title="Pausar / Reanudar">⏸</button>
+    <div class="rbar-sep"></div>
+    <span class="rbar-lbl">Velocidad:</span>
+    <button class="rspeed-btn active" data-speed="1">1×</button>
+    <button class="rspeed-btn" data-speed="2">2×</button>
+    <button class="rspeed-btn" data-speed="5">5×</button>
+    <button class="rspeed-btn" data-speed="10">10×</button>
+    <button class="rspeed-btn" data-speed="0">∞</button>
+  </div>
+  <div class="rbar-right">
+    <span class="rbar-lbl" id="rbar-status">En reproducción…</span>
+  </div>
+</div>
+
+<div id="body">
+  <div id="sidebar">
+    <button class="sb-btn active" data-panel="p-candle"><span class="sb-icon">📈</span><span class="sb-label">Velas</span></button>
+    <button class="sb-btn active" data-panel="p-delta"><span class="sb-icon">📊</span><span class="sb-label">Delta x barra</span></button>
+    <button class="sb-btn active" data-panel="p-cumd"><span class="sb-icon">〰️</span><span class="sb-label">Delta acumulado</span></button>
+    <div class="sb-sep"></div>
+    <button class="sb-btn active" data-panel="p-fp"><span class="sb-icon">🟥</span><span class="sb-label">Footprint</span></button>
+    <button class="sb-btn active" data-panel="p-dprof"><span class="sb-icon">↔️</span><span class="sb-label">Perfil de delta</span></button>
+    <div class="sb-sep"></div>
+    <button class="sb-btn active" data-panel="p-tape"><span class="sb-icon">🎞️</span><span class="sb-label">Tape (Time &amp; Sales)</span></button>
+    <button class="sb-btn active" data-panel="p-bubble"><span class="sb-icon">🫧</span><span class="sb-label">Burbujas</span></button>
+    <div class="sb-sep"></div>
+    <button class="sb-btn active" data-panel="p-of"><span class="sb-icon">⚡</span><span class="sb-label">Order flow</span></button>
+    <button class="sb-btn active" data-panel="p-ss"><span class="sb-icon">📋</span><span class="sb-label">Stats de sesión</span></button>
+    <button class="sb-btn active" data-panel="p-msym"><span class="sb-icon">🔢</span><span class="sb-label">Multi-símbolo</span></button>
+    <button class="sb-btn active" data-panel="p-alert"><span class="sb-icon">🔔</span><span class="sb-label">Alertas</span></button>
+    <div class="sb-sep"></div>
+    <button class="sb-btn" id="btn-reset-layout"><span class="sb-icon">⊞</span><span class="sb-label">Restablecer paneles</span></button>
+  </div>
+
+  <div id="canvas">
+    <div class="panel" id="p-candle">
+      <div class="ph"><span class="ph-title"><strong>Candlestick</strong> + Volume</span>
+        <label style="font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="show-divmarks" checked> Div markers</label>
+        <button class="ph-close" data-close="p-candle">×</button></div>
+      <div class="pb"><div id="candle-chart" class="chart-fill"></div></div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-delta">
+      <div class="ph"><span class="ph-title"><strong>Delta</strong> · per bar</span><button class="ph-close" data-close="p-delta">×</button></div>
+      <div class="pb"><div id="delta-chart" class="chart-fill"></div></div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-cumd">
+      <div class="ph"><span class="ph-title"><strong>Cumulative Delta</strong> · session</span><button class="ph-close" data-close="p-cumd">×</button></div>
+      <div class="pb"><div id="cumd-chart" class="chart-fill"></div></div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-fp">
+      <div class="ph"><span class="ph-title"><strong>Footprint</strong> <span id="fp-ts" style="color:var(--muted);font-size:10px"></span></span><button class="ph-close" data-close="p-fp">×</button></div>
+      <div class="pb fp-wrap" id="fp-wrap"><canvas id="fp-canvas"></canvas></div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-dprof">
+      <div class="ph"><span class="ph-title"><strong>Delta Profile</strong></span><button class="ph-close" data-close="p-dprof">×</button></div>
+      <div class="pb"><canvas id="dprofile-canvas"></canvas></div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-tape">
+      <div class="ph"><span class="ph-title"><strong>Tape</strong> · Time &amp; Sales</span><button class="ph-close" data-close="p-tape">×</button></div>
+      <div class="pb"><div id="tape-list"></div></div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-bubble">
+      <div class="ph"><span class="ph-title"><strong>Bubble Chart</strong> · ticks por barra</span><button class="ph-close" data-close="p-bubble">×</button></div>
+      <div class="pb"><canvas id="bubble-canvas"></canvas></div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-of">
+      <div class="ph"><span class="ph-title"><strong>Order Flow</strong></span><button class="ph-close" data-close="p-of">×</button></div>
+      <div class="pb">
+        <div class="of-grid">
+          <div class="of-cell"><span class="of-label">Buy Vol</span><span class="of-val buy" id="of-buy">—</span></div>
+          <div class="of-cell"><span class="of-label">Sell Vol</span><span class="of-val sell" id="of-sell">—</span></div>
+          <div class="of-cell"><span class="of-label">Delta</span><span class="of-val" id="of-delta">—</span></div>
+          <div class="of-cell"><span class="of-label">Cum Delta</span><span class="of-val" id="of-cumd">—</span></div>
+          <div class="bsbar-wrap">
+            <div class="bsbar-labels"><span class="pos" id="of-bpct">—%</span><span class="neg" id="of-spct">—%</span></div>
+            <div class="bsbar"><div class="bsbar-b" id="bsbar" style="width:50%"></div><div class="bsbar-s"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-ss">
+      <div class="ph">
+        <span class="ph-title"><strong>Session Stats</strong></span>
+        <button id="btn-vp" title="Generar y descargar Volume Profile"
+          style="font-size:10px;padding:2px 7px;background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:3px;cursor:pointer;white-space:nowrap;">
+          📈 VP sesión ↓
+        </button>
+        <button class="ph-close" data-close="p-ss">×</button>
+      </div>
+      <div class="pb">
+        <div class="ss-grid">
+          <div class="ss-cell"><span class="ss-label">Apertura</span><span class="ss-val" id="ss-open">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Maximo</span><span class="ss-val up" id="ss-high">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Minimo</span><span class="ss-val down" id="ss-low">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Cierre</span><span class="ss-val" id="ss-close">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Rango</span><span class="ss-val" id="ss-range">—</span></div>
+          <div class="ss-cell"><span class="ss-label">VWAP</span><span class="ss-val" id="ss-vwap">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Volumen</span><span class="ss-val" id="ss-vol">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Barras</span><span class="ss-val" id="ss-bars">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Gaps</span><span class="ss-val" id="ss-gaps">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Cum Δ</span><span class="ss-val" id="ss-cumd">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Buy Vol</span><span class="ss-val pos" id="ss-buyvol">—</span></div>
+          <div class="ss-cell"><span class="ss-label">Sell Vol</span><span class="ss-val neg" id="ss-sellvol">—</span></div>
+        </div>
+      </div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-msym">
+      <div class="ph"><span class="ph-title"><strong>Symbols</strong></span><button class="ph-close" data-close="p-msym">×</button></div>
+      <div class="pb msym-wrap"><table id="msym-table">
+        <thead><tr><th>Symbol</th><th>Last</th><th>Delta</th><th>Cum Δ</th></tr></thead>
+        <tbody id="msym-body"></tbody>
+      </table></div>
+      <div class="resize"></div>
+    </div>
+
+    <div class="panel" id="p-alert">
+      <div class="ph"><span class="ph-title"><strong>Alert Log</strong></span>
+        <button id="clear-alerts" style="font-size:9px;padding:2px 5px;background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:3px;cursor:pointer">clear</button>
+        <button class="ph-close" data-close="p-alert">×</button></div>
+      <div class="pb"><div id="alert-list"></div></div>
+      <div class="resize"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const WS_URL  = `ws://${location.host}/ws`
+const API_URL = `http://${location.host}`
+const STORAGE_KEY = 'mds_layout_v2'
+const MAX_TAPE = 200, MAX_ALERTS = 100, MAX_BUBBLES = 300
+const C = {
+  bg:'#0d0f14',bg2:'#13151c',bg3:'#1a1d27',grid:'#1a1d27',
+  text:'#cdd6f4',muted:'#6c7086',buy:'#26a69a',sell:'#ef5350',accent:'#7b8cde',amber:'#e0b040'
+}
+
+// ── DEFAULT LAYOUT ──────────────────────────────────────────────────────────
+const DEFAULT_LAYOUT = {
+  'p-candle': {l:0,   t:0,   w:560, h:280, hidden:false},
+  'p-delta':  {l:0,   t:284, w:560, h:140, hidden:false},
+  'p-cumd':   {l:0,   t:428, w:560, h:140, hidden:false},
+  'p-fp':     {l:564, t:0,   w:300, h:420, hidden:false},
+  'p-dprof':  {l:564, t:424, w:300, h:144, hidden:false},
+  'p-tape':   {l:868, t:0,   w:240, h:280, hidden:false},
+  'p-bubble': {l:868, t:284, w:240, h:280, hidden:false},
+  'p-of':     {l:0,   t:572, w:280, h:180, hidden:false},
+  'p-ss':     {l:284, t:572, w:280, h:240, hidden:false},
+  'p-msym':   {l:868, t:572, w:240, h:180, hidden:false},
+  'p-alert':  {l:564, t:572, w:300, h:180, hidden:false},
+}
+
+// ── STATE ───────────────────────────────────────────────────────────────────
+let ws = null, reconn = null
+let sym = 'GGAL', tf = '1m', allSyms = [], allTfs = {}
+let replayDateFromConfig = null   // fecha del replay leida del /config
+let prevClose = null, isReplay = false
+let ss = {vol:0,vwapNum:0,vwapDen:0,high:-Infinity,low:Infinity,bars:0,gaps:0,cumd:0,
+          open:null,close:null,buyVol:0,sellVol:0}
+let symData = {}, tapeTicks = [], bubbleTicks = [], lastFpLevels = [], lastFp = null
+let candleData = [], volData = [], deltaData = [], cumdData = []
+let candleMarkerData = []
+
+// ── UTILS ───────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id)
+function fmt(n,d=0){if(n==null)return '—';const a=Math.abs(n);if(a>=1e6)return(n/1e6).toFixed(2)+'M';if(a>=1e3)return(n/1e3).toFixed(1)+'k';return n.toFixed(d);}
+function fmtS(n){if(n==null)return '—';const s=fmt(Math.abs(n));return n>=0?'+'+s:'-'+s;}
+// fmtN: formato con puntos de miles sin decimales, para cantidades nominales
+// 100->"100"  1000->"1.000"  100000->"100.000"  1000000->"1.000.000"
+function fmtN(n){if(n==null)return '—';return Math.round(Math.abs(n)).toLocaleString('es-AR').replace(/,/g,'.');}
+// fmtNs: fmtN con signo para ejes delta
+function fmtNs(n){if(n==null)return '—';const s=fmtN(n);return n>=0?'+'+s:'-'+s;}
+function setTxt(id,v){const e=$(id);if(e)e.textContent=v;}
+
+// Convierte ISO UTC → Unix timestamp para TradingView (en UTC, LW Charts maneja la zona)
+function tsToUnix(s){return Math.floor(new Date(s).getTime()/1000);}
+
+// Formatea timestamp a hora LOCAL del browser
+function toLocalTime(s){
+  return new Date(s).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function toLocalDateTime(s){
+  const d = new Date(s);
+  return d.toLocaleDateString(undefined,{month:'2-digit',day:'2-digit'})+' '+
+         d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+}
+
+// ── LAYOUT PERSISTENCE ──────────────────────────────────────────────────────
+function saveLayout(){
+  const layout = {};
+  Object.keys(DEFAULT_LAYOUT).forEach(id => {
+    const p = $(id); if(!p) return;
+    layout[id] = {
+      l: parseInt(p.style.left)||0,
+      t: parseInt(p.style.top)||0,
+      w: p.offsetWidth,
+      h: p.offsetHeight,
+      hidden: p.classList.contains('hidden'),
+    };
+  });
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layout)); } catch(e){}
+}
+
+function loadLayout(){
+  let layout = DEFAULT_LAYOUT;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if(saved) layout = {...DEFAULT_LAYOUT, ...JSON.parse(saved)};
+  } catch(e){}
+  return layout;
+}
+
+function applyLayout(layout){
+  Object.entries(layout).forEach(([id, cfg]) => {
+    const p = $(id); if(!p) return;
+    p.style.left   = cfg.l+'px';
+    p.style.top    = cfg.t+'px';
+    p.style.width  = cfg.w+'px';
+    p.style.height = cfg.h+'px';
+    if(cfg.hidden){
+      p.classList.add('hidden');
+      const btn = document.querySelector(`[data-panel="${id}"]`);
+      if(btn) btn.classList.remove('active');
+    } else {
+      p.classList.remove('hidden');
+      const btn = document.querySelector(`[data-panel="${id}"]`);
+      if(btn) btn.classList.add('active');
+    }
+  });
+}
+
+// ── DRAG & RESIZE ───────────────────────────────────────────────────────────
+let drag=null, resz=null, saveTimer=null;
+const canvas=$('canvas');
+
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveLayout, 500);
+}
+
+document.addEventListener('mousedown', e => {
+  const ph = e.target.closest('.ph');
+  const rz = e.target.closest('.resize');
+  if(ph && !e.target.closest('input') && !e.target.closest('label') && !e.target.closest('button')){
+    const panel = ph.closest('.panel');
+    bringToFront(panel);
+    drag = {panel, ox: e.clientX-panel.offsetLeft, oy: e.clientY-panel.offsetTop};
+    e.preventDefault();
+  }
+  if(rz){
+    const panel = rz.closest('.panel');
+    resz = {panel, ox:e.clientX, oy:e.clientY, w:panel.offsetWidth, h:panel.offsetHeight};
+    e.preventDefault();
+  }
+});
+document.addEventListener('mousemove', e => {
+  if(drag){
+    const x=Math.max(0,Math.min(e.clientX-drag.ox, canvas.offsetWidth-drag.panel.offsetWidth));
+    const y=Math.max(0,Math.min(e.clientY-drag.oy, canvas.offsetHeight-drag.panel.offsetHeight));
+    drag.panel.style.left=x+'px'; drag.panel.style.top=y+'px';
+  }
+  if(resz){
+    const w=Math.max(160, resz.w+(e.clientX-resz.ox));
+    const h=Math.max(100, resz.h+(e.clientY-resz.oy));
+    resz.panel.style.width=w+'px'; resz.panel.style.height=h+'px';
+    onPanelResize(resz.panel);
+  }
+});
+document.addEventListener('mouseup', () => {
+  if(drag||resz) scheduleSave();
+  drag=null; resz=null;
+});
+
+let zTop=10;
+function bringToFront(panel){panel.style.zIndex=++zTop;}
+
+function onPanelResize(panel){
+  const id=panel.id;
+  const resize=(el,chart)=>{if(el&&chart)chart.resize(el.clientWidth,el.clientHeight);};
+  if(id==='p-candle') resize($('candle-chart'),candleChart);
+  if(id==='p-delta')  resize($('delta-chart'),deltaChart);
+  if(id==='p-cumd')   resize($('cumd-chart'),cumdChart);
+  if(id==='p-fp')     renderFpHeatmap();
+  if(id==='p-dprof')  renderDeltaProfile();
+  if(id==='p-bubble') renderBubbles();
+}
+
+// ── SIDEBAR TOGGLES ─────────────────────────────────────────────────────────
+document.querySelectorAll('.sb-btn[data-panel]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const pid=btn.dataset.panel, panel=$(pid); if(!panel) return;
+    const hidden=panel.classList.toggle('hidden');
+    btn.classList.toggle('active',!hidden);
+    if(!hidden){bringToFront(panel);requestAnimationFrame(()=>onPanelResize(panel));}
+    scheduleSave();
+  });
+});
+document.querySelectorAll('.ph-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const pid=btn.dataset.close, panel=$(pid); if(!panel) return;
+    panel.classList.add('hidden');
+    const sb=document.querySelector(`[data-panel="${pid}"]`);
+    if(sb)sb.classList.remove('active');
+    scheduleSave();
+  });
+});
+$('clear-alerts').addEventListener('click',()=>{$('alert-list').innerHTML='';});
+$('btn-reset-layout').addEventListener('click',()=>{
+  localStorage.removeItem(STORAGE_KEY);
+  applyLayout(DEFAULT_LAYOUT);
+  Object.keys(DEFAULT_LAYOUT).forEach(id=>onPanelResize($(id)));
+});
+
+// VP download — llama GET /vp/{sym}/{tf}?date={date} y descarga el PNG
+$('btn-vp').addEventListener('click', async () => {
+  const btn = $('btn-vp');
+  // Extraemos la fecha del ultimo bar recibido (reloj de sesion)
+  const sessionEl = $('clock-session');
+  let dateStr = null;
+  if (sessionEl && sessionEl.textContent && sessionEl.textContent !== '—') {
+    // El formato es "DD/MM HH:MM" — lo convertimos a YYYY-MM-DD
+    const parts = sessionEl.textContent.split(' ')[0].split('/');
+    if (parts.length === 2) {
+      const now = new Date();
+      dateStr = `${now.getFullYear()}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
+    }
+  }
+  // Fallback a fecha de hoy
+  if (!dateStr) {
+    const now = new Date();
+    dateStr = now.toISOString().slice(0, 10);
+  }
+
+  const url = `${API_URL}/vp/${sym}/${tf}?date=${dateStr}`;
+  btn.textContent = '⏳ VP sesión…';
+  btn.style.color = 'var(--amber)';
+  btn.disabled = true;
+
+  try {
+    const r = await fetch(url);
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({detail: r.statusText}));
+      alert(`No se pudo generar el VP:\n${err.detail || r.statusText}`);
+      return;
+    }
+    // Disparar descarga en el browser
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `vp_${sym}_${dateStr}_${tf}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+    btn.textContent = '✓ Descargado ↓';
+    btn.style.color = 'var(--buy)';
+    setTimeout(() => { btn.textContent = '📈 VP sesión ↓'; btn.style.color = ''; }, 3000);
+  } catch(e) {
+    alert(`Error: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+    if (btn.textContent === '⏳ VP') { btn.textContent = '📈 VP sesión ↓'; btn.style.color = ''; }
+  }
+});
+
+// ── STATUS BADGES ───────────────────────────────────────────────────────────
+// ── BADGES ───────────────────────────────────────────────────────────────────
+// badge-ws    : estado de la conexion WebSocket
+// badge-mode  : modo de operacion (en vivo, reproduccion, historico)
+
+// ── RELOJ ────────────────────────────────────────────────────────────────────
+// ── REPLAY CONTROLS ───────────────────────────────────────────────────────────
+let replayPaused = false;
+
+function initReplayControls(){
+  $('rbtn-pause').addEventListener('click', async()=>{
+    const btn=$('rbtn-pause');
+    if(replayPaused){
+      await fetch(`${API_URL}/replay/resume`,{method:'POST'});
+      replayPaused=false;
+      btn.textContent='⏸'; btn.classList.remove('paused');
+      setTxt('rbar-status','En reproducción…');
+    } else {
+      await fetch(`${API_URL}/replay/pause`,{method:'POST'});
+      replayPaused=true;
+      btn.textContent='▶'; btn.classList.add('paused');
+      setTxt('rbar-status','Pausado');
+    }
+  });
+
+  document.querySelectorAll('.rspeed-btn').forEach(btn=>{
+    btn.addEventListener('click', async()=>{
+      const speed=parseFloat(btn.dataset.speed);
+      const url=speed===0?`${API_URL}/replay/speed/9999`:`${API_URL}/replay/speed/${speed}`;
+      await fetch(url,{method:'POST'});
+      document.querySelectorAll('.rspeed-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      setTxt('rbar-status', replayPaused ? 'Pausado' : (speed===0?'Velocidad máxima':`${speed}× velocidad real`));
+    });
+  });
+}
+
+function showReplayBar(){
+  const bar=$('replay-bar'); if(bar) bar.style.display='flex';
+}
+
+// ── RELOJ LOCAL ──────────────────────────────────────────────────────────────
+function startClock(){
+  function tick(){
+    setTxt('clock-now',
+      new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  }
+  tick(); setInterval(tick,1000);
+}
+
+function setSessionClock(ts){
+  if(!ts)return;
+  const d=new Date(ts);
+  const row=$('clock-session-row');
+  if(row)row.style.display='flex';
+  setTxt('clock-session',
+    d.toLocaleDateString(undefined,{day:'2-digit',month:'2-digit'})+
+    ' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}));
+}
+
+// ── BADGES ────────────────────────────────────────────────────────────────────
+function setWsBadge(state){
+  const el=$('badge-ws'),dot=$('badge-ws-dot'),txt=$('badge-ws-text');
+  el.className='badge';
+  if(state==='connected'){
+    el.classList.add('badge-ws-on');
+    txt.textContent='WS ●';
+  } else if(state==='disconnected'){
+    el.classList.add('badge-ws-off');
+    txt.textContent='WS ✕';
+  } else {
+    el.classList.add('badge-ws-wait');
+    txt.textContent='WS …';
+  }
+}
+
+function setModeBadge(src){
+  if(!src)return;
+  const el=$('badge-mode'),txt=$('badge-mode-text');
+  el.className='badge';
+  if(src==='etrade_ar'||src==='dde'||src==='live'){
+    isReplay=false;
+    el.classList.add('badge-live-mode');
+    txt.textContent='🟢 En vivo · e-trader';
+    const row=$('clock-session-row');if(row)row.style.display='none';
+  } else if(src==='csv'||src==='replay'){
+    isReplay=true;
+    el.classList.add('badge-replay-mode');
+    txt.textContent='⏵ Paper Money · CSV';
+  } else if(src==='yfinance'){
+    el.classList.add('badge-wait');
+    txt.textContent='📥 Contexto histórico';
+  } else {
+    el.classList.add('badge-wait');
+    txt.textContent=`Fuente: ${src}`;
+  }
+}
+
+async function detectMode(){
+  try {
+    const r=await fetch(`${API_URL}/config`);
+    const cfg=await r.json();
+    if(cfg.replay_mode||(cfg.sources&&cfg.sources.csv_replay)){
+      setModeBadge('csv');
+      replayDateFromConfig=cfg.replay_date||null;
+      showReplayBar();
+      initReplayControls();
+    } else if(cfg.sources&&cfg.sources.etrade_ar){
+      setModeBadge('etrade_ar');
+    }
+  } catch(e){}
+}
+
+function setSourceBadge(src){ setModeBadge(src); }
+function setSessionBadge(date){ setSessionClock(date); }
+
+// ── CHARTS INIT ─────────────────────────────────────────────────────────────
+const chartBase={
+  layout:{background:{color:C.bg},textColor:C.text},
+  grid:{vertLines:{color:C.grid},horzLines:{color:C.grid}},
+  crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
+  rightPriceScale:{borderColor:C.grid},
+  timeScale:{
+    borderColor:C.grid,
+    timeVisible:true,
+    secondsVisible:false,
+    tickMarkFormatter:(time)=>{
+      // Muestra hora local del browser
+      return new Date(time*1000).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+    },
+  },
+  localization:{
+    timeFormatter:(time)=>{
+      const d=new Date(time*1000);
+      return d.toLocaleDateString(undefined,{month:'2-digit',day:'2-digit'})+
+             ' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+    },
+    priceFormatter:(p)=>p!=null?p.toFixed(2):'—',
+  },
+};
+
+let candleChart,candles,volSeries;
+let deltaChart,deltaSeries;
+let cumdChart,cumdSeries;
+
+function initCharts(){
+  const cel=$('candle-chart');
+  candleChart=LightweightCharts.createChart(cel,{...chartBase,height:cel.clientHeight||220});
+  candles=candleChart.addCandlestickSeries({
+    upColor:C.buy,downColor:C.sell,borderUpColor:C.buy,borderDownColor:C.sell,wickUpColor:C.buy,wickDownColor:C.sell
+  });
+  volSeries=candleChart.addHistogramSeries({color:C.muted,priceFormat:{type:'volume'},priceScaleId:'vol'});
+  candleChart.priceScale('vol').applyOptions({scaleMargins:{top:0.80,bottom:0}});
+
+  const del=$('delta-chart');
+  deltaChart=LightweightCharts.createChart(del,{...chartBase,height:del.clientHeight||110});
+  deltaChart.applyOptions({localization:{priceFormatter:(p)=>fmtNs(p)}});
+  deltaSeries=deltaChart.addHistogramSeries({priceScaleId:'right'});
+  deltaChart.priceScale('right').applyOptions({scaleMargins:{top:0.1,bottom:0.1},borderVisible:false});
+
+  const cel2=$('cumd-chart');
+  cumdChart=LightweightCharts.createChart(cel2,{...chartBase,height:cel2.clientHeight||110});
+  cumdChart.applyOptions({localization:{priceFormatter:(p)=>fmtNs(p)}});
+  cumdSeries=cumdChart.addLineSeries({color:C.accent,lineWidth:1});
+  cumdChart.priceScale('right').applyOptions({borderVisible:false});
+
+  // Sync timescales
+  function sync(src,targets){
+    src.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;targets.forEach(t=>t.timeScale().setVisibleLogicalRange(r));});
+  }
+  sync(candleChart,[deltaChart,cumdChart]);
+  sync(deltaChart,[candleChart,cumdChart]);
+  sync(cumdChart,[candleChart,deltaChart]);
+
+  // OHLC legend — se actualiza con el crosshair y con la ultima barra
+  function updateOhlcLegend(bar){
+    if(!bar) return;
+    const o=bar.open,h=bar.high,l=bar.low,c=bar.close;
+    setTxt('leg-o', o!=null?o.toFixed(2):'—');
+    setTxt('leg-h', h!=null?h.toFixed(2):'—');
+    setTxt('leg-l', l!=null?l.toFixed(2):'—');
+    setTxt('leg-c', c!=null?c.toFixed(2):'—');
+    const cEl=$('leg-c');
+    if(cEl&&o!=null&&c!=null) cEl.style.color=c>=o?C.buy:C.sell;
+  }
+  candleChart.subscribeCrosshairMove(param=>{
+    if(param.time && param.seriesData && param.seriesData.has(candles)){
+      updateOhlcLegend(param.seriesData.get(candles));
+    } else if(candleData.length){
+      updateOhlcLegend(candleData[candleData.length-1]);
+    }
+  });
+
+  // Resize observer
+  const ro=new ResizeObserver(()=>{
+    [['candle-chart',candleChart],['delta-chart',deltaChart],['cumd-chart',cumdChart]].forEach(([id,c])=>{
+      const el=$(id);if(el&&c)c.resize(el.clientWidth,el.clientHeight);
+    });
+  });
+  ['candle-chart','delta-chart','cumd-chart'].forEach(id=>{const el=$(id);if(el)ro.observe(el);});
+}
+
+// ── CHART DATA ──────────────────────────────────────────────────────────────
+// setData()  → solo al cargar historial (reemplaza todo el dataset)
+// update()   → cada barra nueva en tiempo real o replay (solo agrega/actualiza)
+// Nunca llamar setData() por cada barra — resetea el chart y causa el flickering.
+
+function setHistoryToChart(bars){
+  const cs=[],vs=[],ds=[],cd=[];
+  bars.forEach(b=>{
+    const t=tsToUnix(b.ts),up=b.close>=b.open;
+    cs.push({time:t,open:b.open,high:b.high,low:b.low,close:b.close});
+    vs.push({time:t,value:b.volume,color:up?C.buy+'88':C.sell+'88'});
+    ds.push({time:t,value:b.delta,color:b.delta>=0?C.buy:C.sell});
+    cd.push({time:t,value:b.cumulative_delta});
+  });
+  candleData=cs; volData=vs; deltaData=ds; cumdData=cd;
+  candles.setData(cs);
+  volSeries.setData(vs);
+  deltaSeries.setData(ds);
+  cumdSeries.applyOptions({color:cd.length&&cd[cd.length-1].value>=0?C.buy:C.sell});
+  cumdSeries.setData(cd);
+}
+
+function updateChartBar(b){
+  // Actualiza o agrega UNA barra — no reinicializa el chart.
+  const t=tsToUnix(b.ts),up=b.close>=b.open;
+  candles.update({time:t,open:b.open,high:b.high,low:b.low,close:b.close});
+  volSeries.update({time:t,value:b.volume,color:up?C.buy+'88':C.sell+'88'});
+  deltaSeries.update({time:t,value:b.delta,color:b.delta>=0?C.buy:C.sell});
+  cumdSeries.applyOptions({color:b.cumulative_delta>=0?C.buy:C.sell});
+  cumdSeries.update({time:t,value:b.cumulative_delta});
+}
+
+// ── FOOTPRINT HEATMAP ────────────────────────────────────────────────────────
+function renderFpHeatmap(){
+  if(!lastFp)return;
+  const wrap=document.getElementById('fp-wrap')||document.querySelector('.fp-wrap');
+  const cnv=document.getElementById('fp-canvas');
+  if(!wrap||!cnv){console.error('[FP] wrap o cnv null',{wrap,cnv});return;}
+  const levels=[...lastFp.levels].sort((a,b)=>b.price-a.price);
+  if(!levels.length)return;
+  const rawW=wrap.offsetWidth||wrap.getBoundingClientRect().width||0;
+  if(rawW<10){requestAnimationFrame(()=>renderFpHeatmap());return;}
+
+  const ROW=26, HEADER=20, W=rawW-4;
+  cnv.width=W; cnv.height=HEADER+levels.length*ROW;
+  const ctx=cnv.getContext('2d');
+  const maxVol=Math.max(...levels.map(l=>l.buy_vol+l.sell_vol));
+  const poc=lastFp.bar_poc;
+
+  // ── Layout de columnas (posiciones X fijas) ───────────────────────────────
+  // | Precio | <barras heatmap> | Buy | Sell | Delta |
+  const COL_PRICE_W = 116;                        // ancho columna precio (mas ancho)
+  const COL_DELTA_W = 62;                        // ancho columna delta
+  const COL_SIDE_W  = 52;                        // ancho columna buy/sell (mas angosto)
+  const BAR_X       = 2;                         // las barras arrancan desde 0 (detras del precio)
+  const BAR_W       = COL_PRICE_W - 4;           // barras ocupan todo el ancho del precio
+  const X_BUY       = W - COL_SIDE_W*2 - COL_DELTA_W;  // inicio col buy
+  const X_SELL      = W - COL_SIDE_W   - COL_DELTA_W;  // inicio col sell
+  const X_DELTA     = W;                                 // fin col delta (right-align)
+
+  // ── Header de columnas ───────────────────────────────────────────────────
+  ctx.fillStyle='#1a1d27';
+  ctx.fillRect(0,0,W,HEADER);
+  ctx.font='bold 10px monospace';
+  ctx.textAlign='left';  ctx.fillStyle='#8888aa'; ctx.fillText('Precio',  4, HEADER-5);
+  ctx.textAlign='right'; ctx.fillStyle='#3fb950'; ctx.fillText('Buy',     X_SELL-4, HEADER-5);
+  ctx.textAlign='right'; ctx.fillStyle='#f85149'; ctx.fillText('Sell',    X_DELTA-COL_DELTA_W, HEADER-5);
+  ctx.textAlign='right'; ctx.fillStyle='#8888aa'; ctx.fillText('Delta',   W-2, HEADER-5);
+  // Linea separadora del header
+  ctx.fillStyle='#2a2a4a'; ctx.fillRect(0,HEADER-1,W,1);
+
+  // ── Filas de datos ───────────────────────────────────────────────────────
+  levels.forEach((l,i)=>{
+    const y=HEADER+i*ROW, total=l.buy_vol+l.sell_vol;
+    const bw=maxVol>0?(l.buy_vol /maxVol)*BAR_W:0;
+    const sw=maxVol>0?(l.sell_vol/maxVol)*BAR_W:0;
+    const isPoc=poc!=null&&Math.abs(l.price-poc)<0.001;
+
+    // Fondo de fila
+    ctx.fillStyle=isPoc?'#1e1a0e':(i%2===0?'#13151c':'#15171e');
+    ctx.fillRect(0,y,W,ROW);
+
+    // Barras de heatmap (buy verde | sell rojo)
+    ctx.fillStyle='rgba(38,166,154,0.50)';  ctx.fillRect(BAR_X,      y+3, bw, ROW-6);
+    ctx.fillStyle='rgba(239,83, 80,0.50)';  ctx.fillRect(BAR_X+bw,   y+3, sw, ROW-6);
+
+    // Separador vertical de columnas
+    ctx.fillStyle='#22243a';
+    ctx.fillRect(X_BUY-3,   y, 1, ROW);
+    ctx.fillRect(X_SELL-3,  y, 1, ROW);
+    ctx.fillRect(X_DELTA-COL_DELTA_W-3, y, 1, ROW);
+
+    // Precio (izquierda)
+    ctx.textAlign='left';
+    ctx.fillStyle=isPoc?C.amber:C.text;
+    ctx.font=(isPoc?'bold ':'')+' 12px monospace';
+    ctx.fillText(l.price.toFixed(2), 4, y+ROW/2+4);
+    if(isPoc){ ctx.fillStyle=C.amber; ctx.fillText('\u25C6', COL_PRICE_W-2, y+ROW/2+4); }
+
+    // Buy / Sell / Delta (right-aligned en sus columnas)
+    ctx.font='11px monospace';
+    ctx.textAlign='right';
+    ctx.fillStyle=C.buy;
+    ctx.fillText(fmtN(l.buy_vol),  X_SELL-6,  y+ROW/2+3);
+    ctx.fillStyle=C.sell;
+    ctx.fillText(fmtN(l.sell_vol), X_DELTA-COL_DELTA_W-6, y+ROW/2+3);
+    const d=l.delta;
+    ctx.fillStyle=d>=0?C.buy:C.sell;
+    ctx.fillText(fmtNs(d),         W-2, y+ROW/2+3);
+
+    // Separador de fila
+    ctx.fillStyle='#1a1d27'; ctx.fillRect(0,y+ROW-1,W,1);
+  });
+}
+
+// ── DELTA PROFILE ────────────────────────────────────────────────────────────
+function renderDeltaProfile(){
+  const panel=document.getElementById('p-dprof');
+  const cnv=document.getElementById('dprofile-canvas');
+  if(!panel||!cnv){console.error('[DP] panel o cnv null');return;}
+  if(!lastFpLevels.length)return;
+  const pb=panel.querySelector('.pb');
+  if(!pb){console.error('[DP] pb null');return;}
+  const rawW=pb.offsetWidth||pb.getBoundingClientRect().width||0;
+  const rawH=pb.offsetHeight||pb.getBoundingClientRect().height||0;
+  console.debug('[DP render] rawW='+rawW+' rawH='+rawH+' levels='+lastFpLevels.length);
+  if(rawW<10){requestAnimationFrame(()=>renderDeltaProfile());return;}
+  const W=rawW, H=Math.max(80,rawH);
+  cnv.width=W;cnv.height=H;
+  const ctx=cnv.getContext('2d');
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  const levels=[...lastFpLevels].sort((a,b)=>b.price-a.price);
+  const n=levels.length;if(!n)return;
+  const ROW=Math.max(8,Math.floor(H/n));
+  const maxAbs=Math.max(...levels.map(l=>Math.abs(l.delta)),1);
+  const midX=W/2,barMaxW=midX-30;
+  levels.forEach((l,i)=>{
+    const y=i*ROW,bw=(Math.abs(l.delta)/maxAbs)*barMaxW;
+    ctx.fillStyle=l.delta>=0?'rgba(38,166,154,0.7)':'rgba(239,83,80,0.7)';
+    if(l.delta>=0)ctx.fillRect(midX,y+1,bw,ROW-2);
+    else ctx.fillRect(midX-bw,y+1,bw,ROW-2);
+    ctx.fillStyle=C.muted;ctx.fillRect(midX,y,1,ROW);
+    if(ROW>=12){ctx.fillStyle=C.muted;ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText(l.price.toFixed(0),midX,y+ROW/2+3);}
+  });
+}
+
+// ── BUBBLE CHART ──────────────────────────────────────────────────────────────
+// ── Bubble chart state (zoom / pan) ──────────────────────────────────────────
+const BB = {
+  zoom:  1.0,    // 1 = ver todos los ticks, >1 = zoom in
+  panX:  0,      // offset de pan en fraccion [0..1] del rango completo
+  drag:  null,   // {startX, startPanX}
+};
+
+function renderBubbles(){
+  const panel=$('p-bubble'),cnv=$('bubble-canvas'),pb=panel.querySelector('.pb');
+  const W=Math.max(150,pb.clientWidth||pb.offsetWidth||200);
+  const H=Math.max(80, pb.clientHeight||pb.offsetHeight||150);
+  cnv.width=W;cnv.height=H;
+
+  const PAD_L=42, PAD_R=8, PAD_T=8, PAD_B=22;
+  const CW=W-PAD_L-PAD_R, CH=H-PAD_T-PAD_B;
+
+  const ctx=cnv.getContext('2d');
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+
+  const allTicks=bubbleTicks;
+  if(!allTicks.length)return;
+
+  const TF_MS={'1m':60000,'3m':180000,'5m':300000,'10m':600000,'15m':900000,
+    '30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000,'1d':86400000};
+  const periodMs=TF_MS[tf]||60000;
+  const alignToBar=(ms)=>Math.floor(ms/periodMs)*periodMs;
+
+  // Todos los ticks enriquecidos con barMs y tickMs
+  const enriched=allTicks.map(t=>({
+    ...t,
+    tickMs:new Date(t.ts).getTime(),
+    barMs:alignToBar(new Date(t.ts).getTime()),
+  }));
+
+  // Barras unicas ordenadas
+  const allBarTimes=[...new Set(enriched.map(t=>t.barMs))].sort((a,b)=>a-b);
+  const nBarsTotal=allBarTimes.length||1;
+
+  // Ventana visible segun zoom y pan
+  const visibleBars=Math.max(1,Math.round(nBarsTotal/BB.zoom));
+  const maxPan=1-1/BB.zoom;
+  BB.panX=Math.max(0,Math.min(maxPan,BB.panX));
+  const startIdx=Math.round(BB.panX*(nBarsTotal-visibleBars));
+  const endIdx=Math.min(nBarsTotal,startIdx+visibleBars);
+  const visBarTimes=allBarTimes.slice(startIdx,endIdx);
+
+  // Solo ticks de las barras visibles
+  const visTicks=enriched.filter(t=>visBarTimes.includes(t.barMs));
+  if(!visTicks.length){
+    ctx.fillStyle=C.muted;ctx.font='11px monospace';ctx.textAlign='center';
+    ctx.fillText('Sin ticks en este rango',W/2,H/2);
+    return;
+  }
+
+  const prices=visTicks.map(t=>t.price);
+  const minP=Math.min(...prices),maxP=Math.max(...prices),pRange=maxP-minP||1;
+  const maxSize=Math.max(...visTicks.map(t=>t.size))||1;
+  const nVis=visBarTimes.length||1;
+  const barW=CW/nVis;
+
+  const toX=(barIdx,offsetRatio)=>PAD_L+barIdx*barW+offsetRatio*(barW-4)+2;
+  const toY=(price)=>PAD_T+CH-((price-minP)/pRange)*CH;
+
+  // Grid horizontal (niveles de precio)
+  const nYTicks=4;
+  ctx.strokeStyle=C.grid;ctx.lineWidth=0.5;
+  for(let i=0;i<=nYTicks;i++){
+    const p=minP+(pRange/nYTicks)*i;
+    const y=toY(p);
+    ctx.beginPath();ctx.moveTo(PAD_L,y);ctx.lineTo(W-PAD_R,y);ctx.stroke();
+    ctx.fillStyle=C.muted;ctx.font='9px monospace';ctx.textAlign='right';
+    ctx.fillText(p.toFixed(0),PAD_L-4,y+3);
+  }
+
+  // Grid vertical + etiquetas de barra
+  visBarTimes.forEach((bt,i)=>{
+    const x=PAD_L+i*barW;
+    ctx.strokeStyle=C.grid;ctx.lineWidth=0.5;
+    ctx.beginPath();ctx.moveTo(x,PAD_T);ctx.lineTo(x,PAD_T+CH);ctx.stroke();
+    if(barW>28){
+      ctx.fillStyle=C.muted;ctx.font='9px monospace';ctx.textAlign='center';
+      const lbl=new Date(bt).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+      ctx.fillText(lbl,x+barW/2,PAD_T+CH+14);
+    }
+  });
+
+  // Burbujas
+  visTicks.forEach(t=>{
+    const bi=visBarTimes.indexOf(t.barMs);
+    const off=(t.tickMs-t.barMs)/periodMs;
+    const x=toX(bi,off);
+    const y=toY(t.price);
+    const r=Math.max(2,Math.min(10,Math.sqrt(t.size/maxSize)*10));
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=t.side==='buy'  ?'rgba(38,166,154,0.7)'
+                 :t.side==='sell' ?'rgba(239,83,80,0.7)'
+                 :                 'rgba(108,112,134,0.4)';
+    ctx.fill();
+  });
+
+  // Borde del area de plot
+  ctx.strokeStyle=C.grid;ctx.lineWidth=1;
+  ctx.strokeRect(PAD_L,PAD_T,CW,CH);
+}
+
+// ── Bubble chart: zoom con rueda, pan con drag ────────────────────────────────
+function initBubbleInteraction(){
+  const cnv=$('bubble-canvas');
+
+  cnv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const delta=e.deltaY>0?0.8:1.25;
+    BB.zoom=Math.max(1,Math.min(20,BB.zoom*delta));
+    renderBubbles();
+  },{passive:false});
+
+  cnv.addEventListener('mousedown',e=>{
+    BB.drag={startX:e.clientX,startPanX:BB.panX};
+  });
+  cnv.addEventListener('mousemove',e=>{
+    if(!BB.drag)return;
+    const pb=$('p-bubble').querySelector('.pb');
+    const W=pb.clientWidth||200;
+    const dx=-(e.clientX-BB.drag.startX)/W;
+    BB.panX=BB.drag.startPanX+dx*(1/BB.zoom);
+    renderBubbles();
+  });
+  cnv.addEventListener('mouseup',  ()=>{BB.drag=null;});
+  cnv.addEventListener('mouseleave',()=>{BB.drag=null;});
+
+  // Reset zoom con doble click
+  cnv.addEventListener('dblclick',()=>{
+    BB.zoom=1;BB.panX=0;renderBubbles();
+  });
+  cnv.title='Rueda: zoom · Arrastrar: pan · Doble click: reset';
+}
+
+// ── TAPE ──────────────────────────────────────────────────────────────────────
+function addTapeRow(tick){
+  const list=$('tape-list');
+  const row=document.createElement('div');
+  row.className=`tape-row ${tick.side||'unk'}`;
+  row.innerHTML=`<span class="tape-price">${tick.price.toFixed(2)}</span>`+
+    `<span class="tape-size">${fmtN(tick.size)}</span>`+
+    `<span class="tape-side ${tick.side||'unk'}">${tick.side==='buy'?'BUY':tick.side==='sell'?'SELL':'?'}</span>`+
+    `<span class="tape-ts">${toLocalTime(tick.ts)}</span>`;
+  list.prepend(row);
+  while(list.children.length>MAX_TAPE)list.removeChild(list.lastChild);
+}
+
+// ── ALERT LOG ─────────────────────────────────────────────────────────────────
+function addAlert(type,dir,sym,tf,ts,detail){
+  const list=$('alert-list');
+  const badgeMap={'regular-bearish':'badge-reg-bear','regular-bullish':'badge-reg-bull','hidden-bearish':'badge-hid-bear','hidden-bullish':'badge-hid-bull','stacked':'badge-stacked','absorption':'badge-absorb','auction':'badge-auction'};
+  const labelMap={'regular-bearish':'REG ↓','regular-bullish':'REG ↑','hidden-bearish':'HID ↓','hidden-bullish':'HID ↑','stacked':'STACK','absorption':'ABSORB','auction':'AUCTION'};
+  const key=`${type}${dir?'-'+dir:''}`;
+  const row=document.createElement('div');row.className='alert-row';
+  row.innerHTML=`<div class="alert-head"><span class="alert-badge ${badgeMap[key]||'badge-stacked'}">${labelMap[key]||type.toUpperCase()}</span><span class="alert-sym">${sym}</span><span class="alert-tf">${tf}</span><span class="alert-ts">${toLocalTime(ts)}</span></div><div class="alert-detail">${detail}</div>`;
+  list.prepend(row);
+  while(list.children.length>MAX_ALERTS)list.removeChild(list.lastChild);
+}
+
+// ── SESSION STATS ─────────────────────────────────────────────────────────────
+function updateSessionStats(b){
+  if(!b.is_gap){
+    const tp=(b.high+b.low+b.close)/3;
+    ss.vol     += b.volume;
+    ss.vwapNum += tp*b.volume;
+    ss.vwapDen += b.volume;
+    ss.high     = Math.max(ss.high, b.high);
+    ss.low      = Math.min(ss.low,  b.low);
+    ss.buyVol  += (b.buy_volume  || 0);
+    ss.sellVol += (b.sell_volume || 0);
+    ss.bars++;
+    // Apertura de sesion: primer barra no-gap
+    if(ss.open === null) ss.open = b.open;
+    // Cierre: siempre la ultima barra
+    ss.close = b.close;
+  } else { ss.gaps++; }
+  ss.cumd = b.cumulative_delta;
+
+  // OHLCV de sesion
+  if(ss.open  != null) setTxt('ss-open',  ss.open.toFixed(2));
+  if(ss.high  > -Infinity){ const el=$('ss-high'); if(el)el.textContent=ss.high.toFixed(2); }
+  if(ss.low   < Infinity) { const el=$('ss-low');  if(el)el.textContent=ss.low.toFixed(2);  }
+  if(ss.close != null) {
+    const cEl=$('ss-close');
+    if(cEl){
+      cEl.textContent=ss.close.toFixed(2);
+      cEl.className='ss-val '+(ss.open&&ss.close>=ss.open?'up':'down');
+    }
+  }
+  setTxt('ss-range', ss.high>ss.low?(ss.high-ss.low).toFixed(2):'—');
+  setTxt('ss-vwap',  ss.vwapDen>0?(ss.vwapNum/ss.vwapDen).toFixed(2):'—');
+  setTxt('ss-vol',   fmt(ss.vol));
+  setTxt('ss-bars',  ss.bars);
+  setTxt('ss-gaps',  ss.gaps);
+  setTxt('ss-buyvol', fmt(ss.buyVol));
+  setTxt('ss-sellvol', fmt(ss.sellVol));
+  const cdEl=$('ss-cumd');
+  if(cdEl){cdEl.textContent=fmtS(ss.cumd);cdEl.className='ss-val '+(ss.cumd>=0?'pos':'neg');}
+}
+
+// ── MULTI-SYMBOL ──────────────────────────────────────────────────────────────
+function updateMultiSym(b){
+  symData[b.symbol]={close:b.close,delta:b.delta,cumd:b.cumulative_delta};
+  $('msym-body').innerHTML=Object.entries(symData).map(([s,d])=>
+    `<tr><td>${s}</td><td>${d.close.toFixed(2)}</td><td style="color:${d.delta>=0?C.buy:C.sell}">${fmtS(d.delta)}</td><td style="color:${d.cumd>=0?C.buy:C.sell}">${fmtS(d.cumd)}</td></tr>`
+  ).join('');
+}
+
+// ── WS HANDLERS ───────────────────────────────────────────────────────────────
+function onBar(b){
+  // Dibujar en charts — update() no reinicializa, solo agrega/modifica la barra.
+  updateChartBar(b);
+
+  // OHLC legend — siempre muestra la última barra cuando no hay crosshair activo
+  setTxt('leg-o', b.open.toFixed(2));
+  setTxt('leg-h', b.high.toFixed(2));
+  setTxt('leg-l', b.low.toFixed(2));
+  const cEl2=$('leg-c'); if(cEl2){cEl2.textContent=b.close.toFixed(2);cEl2.style.color=b.close>=b.open?C.buy:C.sell;}
+  setTxt('leg-v', fmt(b.volume));
+  const ldEl=$('leg-d'); if(ldEl){ldEl.textContent=fmtS(b.delta);ldEl.style.color=b.delta>=0?C.buy:C.sell;}
+
+  // Header price
+  const prEl=$('last-price');
+  if(prEl){prEl.textContent=b.close.toFixed(2);prEl.className='flat '+(prevClose==null?'':b.close>prevClose?'up':b.close<prevClose?'down':'flat');}
+  prevClose=b.close;
+
+  const dEl=$('h-delta');if(dEl){dEl.textContent=fmtS(b.delta);dEl.className='hstat-v '+(b.delta>=0?'pos':'neg');}
+  const cEl=$('h-cumd');if(cEl){cEl.textContent=fmtS(b.cumulative_delta);cEl.className='hstat-v '+(b.cumulative_delta>=0?'pos':'neg');}
+  setTxt('h-vol',fmt(b.volume)); setTxt('h-ticks',b.tick_count);
+
+  // Reloj de sesion — hora del replay o de la ultima barra live
+  setSessionClock(b.ts);
+
+  // Source badge
+  setSourceBadge(b.src||'');
+
+  updateSessionStats(b);
+  updateMultiSym(b);
+}
+
+function onOrderflow(of){
+  const vol=of.buy_volume+of.sell_volume,bp=vol>0?of.buy_volume/vol*100:50;
+  setTxt('of-buy',fmt(of.buy_volume)); setTxt('of-sell',fmt(of.sell_volume));
+  const dEl=$('of-delta');if(dEl){dEl.textContent=fmtS(of.delta);dEl.className='of-val '+(of.delta>=0?'pos':'neg');}
+  const cEl=$('of-cumd');if(cEl){cEl.textContent=fmtS(of.cumulative_delta);cEl.className='of-val '+(of.cumulative_delta>=0?'pos':'neg');}
+  setTxt('of-bpct',bp.toFixed(1)+'%'); setTxt('of-spct',(100-bp).toFixed(1)+'%');
+  const bs=$('bsbar');if(bs)bs.style.width=bp+'%';
+}
+
+function onFootprint(fp){
+  console.log('[FP]', fp.symbol, fp.tf, fp.ts, 'niveles:', (fp.levels||[]).length,
+    'poc:', fp.bar_poc, 'stacked:', (fp.stacked_imbalances||[]).length);
+  setTxt('fp-ts',toLocalTime(fp.ts));
+  lastFp=fp; lastFpLevels=fp.levels||[];
+  // Render inmediato + retry con rAF por si el panel no tiene dimensiones aun
+  renderFpHeatmap();
+  renderDeltaProfile();
+  requestAnimationFrame(()=>{renderFpHeatmap();renderDeltaProfile();});
+  // Alerts from analytics
+  if(fp.stacked_imbalances&&fp.stacked_imbalances.length)
+    fp.stacked_imbalances.forEach(s=>addAlert('stacked','',fp.symbol,fp.tf,fp.ts,`${s.side.toUpperCase()} ×${s.count} @ ${s.price_from}–${s.price_to}`));
+  if(fp.absorption_levels&&fp.absorption_levels.length)
+    fp.absorption_levels.forEach(a=>addAlert('absorption','',fp.symbol,fp.tf,fp.ts,`${a.absorbing_side.toUpperCase()} @ ${a.price} (δ=${a.delta_pct}%)`));
+  if(fp.unfinished_auction)
+    addAlert('auction','',fp.symbol,fp.tf,fp.ts,`${fp.unfinished_auction.direction.toUpperCase()} @ ${fp.unfinished_auction.extreme_price}`);
+}
+
+function onTick(tick){
+  if(tick.bid!=null) setTxt('bid',tick.bid.toFixed(2));
+  if(tick.ask!=null) setTxt('ask',tick.ask.toFixed(2));
+  tapeTicks.push(tick); if(tapeTicks.length>MAX_TAPE)tapeTicks.shift();
+  addTapeRow(tick);
+  bubbleTicks.push(tick); if(bubbleTicks.length>MAX_BUBBLES)bubbleTicks.shift();
+  if(!$('p-bubble').classList.contains('hidden'))renderBubbles();
+}
+
+function onDivergence(div){
+  // El campo es 'div_type' (renombrado en ws_manager para no colisionar con 'type' del protocolo)
+  const divType = div.div_type || div.type || 'regular';
+  console.log('[DIV]', divType, div.direction, div.symbol, div.timeframe||div.tf, div.detail);
+  if($('show-divmarks').checked){
+    const t=tsToUnix(div.timestamp),isBull=div.direction==='bullish';
+    candleMarkerData.push({time:t,position:isBull?'belowBar':'aboveBar',color:isBull?C.buy:C.sell,shape:isBull?'arrowUp':'arrowDown',text:(divType==='hidden'?'H':'R')+(isBull?'↑':'↓')});
+    candleMarkerData.sort((a,b)=>a.time-b.time);
+    candles.setMarkers(candleMarkerData);
+  }
+  addAlert(divType,div.direction,div.symbol,div.timeframe||div.tf||'?',div.timestamp||div.ts,div.detail||'');
+}
+
+function onBook(book){
+  if(book.bids&&book.bids.length)setTxt('bid',book.bids[0].price.toFixed(2));
+  if(book.asks&&book.asks.length)setTxt('ask',book.asks[0].price.toFixed(2));
+}
+
+// ── HISTORY FROM REST ─────────────────────────────────────────────────────────
+// ── HISTORIAL ────────────────────────────────────────────────────────────────
+
+async function loadContextBars(s,t,beforeDate){
+  // Carga N barras PREVIAS a la fecha del replay desde yfinance.
+  // No contamina el chart con datos del dia en curso.
+  try {
+    const url=`${API_URL}/bars/${s}/${t}/before/${beforeDate}?n=100`;
+    const r=await fetch(url);
+    if(!r.ok){ console.warn('Context bars not available:',r.status); return; }
+    const bars=await r.json();
+    if(!bars||!bars.length){ console.log('Sin barras de contexto previas'); return; }
+    setHistoryToChart(bars);
+    const last=bars[bars.length-1];
+    prevClose=last.close;
+    // Actualizamos header con la ultima barra de contexto
+    setTxt('h-vol',fmt(last.volume));
+    console.log(`Contexto: ${bars.length} barras anteriores a ${beforeDate} (${s}/${t})`);
+  } catch(e){ console.warn('Context load failed:',e); }
+}
+
+async function loadLiveHistory(s,t){
+  // En modo live: carga el historial del cache del servidor.
+  try {
+    const r=await fetch(`${API_URL}/bars/${s}/${t}/last/200`);
+    if(!r.ok)return;
+    const bars=await r.json();
+    if(!bars||!bars.length)return;
+    setHistoryToChart(bars);
+    const last=bars[bars.length-1];
+    prevClose=last.close;
+    onBar(last);
+    onOrderflow(last);
+    console.log(`Live historial: ${bars.length} barras (${s}/${t})`);
+  } catch(e){ console.warn('Live history load failed:',e); }
+}
+
+// ── SUBSCRIBE ─────────────────────────────────────────────────────────────────
+function clearCharts(){
+  candleData=[]; volData=[]; deltaData=[]; cumdData=[];
+  candles.setData([]); volSeries.setData([]); deltaSeries.setData([]); cumdSeries.setData([]);
+  candleMarkerData=[]; candles.setMarkers([]);
+  tapeTicks=[]; bubbleTicks=[]; lastFpLevels=[]; lastFp=null;
+  BB.zoom=1; BB.panX=0;
+  $('tape-list').innerHTML='';
+  ss={vol:0,vwapNum:0,vwapDen:0,high:-Infinity,low:Infinity,bars:0,gaps:0,cumd:0,
+      open:null,close:null,buyVol:0,sellVol:0};
+  prevClose=null;
+}
+
+function subscribe(s,t){
+  if(!ws||ws.readyState!==WebSocket.OPEN)return;
+  clearCharts(); sym=s; tf=t;
+
+  if(isReplay){
+    // En replay: cargar contexto historico previo a la fecha del replay.
+    const replayDate=replayDateFromConfig||new Date().toISOString().slice(0,10);
+    loadContextBars(s,t,replayDate);
+  } else {
+    // En vivo: cargar historial del cache del servidor.
+    loadLiveHistory(s,t);
+  }
+
+  // En ambos casos suscribimos al WS para recibir barras en tiempo real.
+  ws.send(JSON.stringify({action:'subscribe',symbol:s,tf:t,types:['bar','orderflow','footprint','divergence']}));
+  ws.send(JSON.stringify({action:'subscribe',symbol:s,tf:null,types:['tick','book']}));
+}
+
+function subscribeAllSymbols(){
+  allSyms.forEach(s=>{
+    if(s!==sym) ws.send(JSON.stringify({action:'subscribe',symbol:s,tf:tf,types:['bar']}));
+  });
+}
+
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+async function loadConfig(){
+  try {
+    const r=await fetch(`${API_URL}/config`);
+    const cfg=await r.json();
+    allSyms=cfg.symbols||[]; allTfs=cfg.timeframes||{};
+    const symSel=$('sym-sel'), tfSel=$('tf-sel');
+    symSel.innerHTML=allSyms.map(s=>`<option value="${s}">${s}</option>`).join('');
+    function fillTf(s){tfSel.innerHTML=(allTfs[s]||['1m']).map(t=>`<option value="${t}">${t}</option>`).join('');}
+    fillTf(allSyms[0]); sym=allSyms[0]; tf=(allTfs[sym]||['1m'])[0]; tfSel.value=tf;
+    symSel.addEventListener('change',()=>{fillTf(symSel.value);subscribe(symSel.value,tfSel.value);subscribeAllSymbols();});
+    tfSel.addEventListener('change',()=>subscribe(symSel.value,tfSel.value));
+  } catch(e){
+    sym='GGAL'; tf='1m';
+    $('sym-sel').innerHTML='<option>GGAL</option>';
+    $('tf-sel').innerHTML=['1m','5m','30m'].map(t=>`<option>${t}</option>`).join('');
+  }
+}
+
+// ── WEBSOCKET ─────────────────────────────────────────────────────────────────
+function connect(){
+  setWsBadge('connecting');
+  ws=new WebSocket(WS_URL);
+
+  ws.onopen=()=>{
+    setWsBadge('connected');
+    if(reconn){clearTimeout(reconn);reconn=null;}
+    subscribe(sym,tf);
+    subscribeAllSymbols();
+  };
+
+  ws.onmessage=e=>{
+    let m; try{m=JSON.parse(e.data);}catch{return;}
+    if(!m.type||['status','pong','error'].includes(m.type))return;
+
+    // Debug — mostrar tipos de mensajes recibidos (quitar en produccion)
+    if(m.type!=='tick'&&m.type!=='book'){
+      console.debug('[WS]',m.type, m.symbol||'', m.tf||'', 'sym='+sym,'tf='+tf);
+    }
+
+    // Tick y book: sin filtro de tf
+    if(m.type==='tick'){if(m.symbol===sym)onTick(m);return;}
+    if(m.type==='book'){if(m.symbol===sym)onBook(m);return;}
+    if(m.type==='divergence'){if(m.symbol===sym)onDivergence(m);return;}
+
+    // Bar/historical: actualizar multi-sym para todos, chart solo para el activo
+    if(m.type==='bar'||m.type==='historical'){
+      if(m.symbol!==sym||m.tf!==tf){updateMultiSym(m);return;}
+      onBar(m); return;
+    }
+    if(m.type==='orderflow'&&m.symbol===sym&&m.tf===tf){onOrderflow(m);return;}
+    if(m.type==='footprint'&&m.symbol===sym&&m.tf===tf){onFootprint(m);return;}
+  };
+
+  ws.onclose=()=>{setWsBadge('disconnected');reconn=setTimeout(connect,3000);};
+  ws.onerror=()=>ws.close();
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded',async()=>{
+  applyLayout(loadLayout());
+  initCharts();
+  initBubbleInteraction();
+  startClock();          // reloj local en tiempo real
+  await loadConfig();
+  await detectMode();    // detecta replay vs live antes de conectar WS
+  connect();
+});
+</script>
+</body>
+</html>

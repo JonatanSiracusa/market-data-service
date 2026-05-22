@@ -1,0 +1,64 @@
+# Simbolos a suscribir, sus timeframes y parametros de mercado.
+
+market:
+  # Horario del MERV (America/Argentina/Buenos_Aires = UTC-3, sin DST).
+  timezone:   "America/Argentina/Buenos_Aires"
+  open_time:  "11:00"
+  close_time: "17:00"
+  # Si true, el BarClock emite barras de gap cuando no hay actividad.
+  fill_gaps:  true
+  # Si true, construye barras fuera del horario de mercado.
+  extended_hours: false
+
+symbols:
+
+  # ── Acciones MERV ────────────────────────────────────────────────────────
+
+  - symbol:    GGAL
+    plazo:     "24hs"
+    tick_size: 0.01
+    timeframes: [1m, 3m, 5m, 15m, 30m, 1h, 1d]
+
+  # - symbol:    YPFD
+  #   plazo:     "24hs"
+  #   tick_size: 0.01
+  #   timeframes: [1m, 5m, 30m, 1h, 1d]
+
+  # - symbol:    PAMP
+  #   plazo:     "24hs"
+  #   tick_size: 0.01
+  #   timeframes: [1m, 5m, 30m, 1d]
+
+  # - symbol:    BBAR
+  #   plazo:     "24hs"
+  #   tick_size: 0.01
+  #   timeframes: [1m, 5m, 30m, 1d]
+
+  # - symbol:    BMA
+  #   plazo:     "24hs"
+  #   tick_size: 0.01
+  #   timeframes: [1m, 5m, 30m, 1d]
+
+  # - symbol:    TXAR
+  #   plazo:     "24hs"
+  #   tick_size: 0.01
+  #   timeframes: [1m, 5m, 30m, 1d]
+
+  # - symbol:    ALUA
+  #   plazo:     "24hs"
+  #   tick_size: 0.01
+  #   timeframes: [1m, 5m, 30m, 1d]
+
+  # ── Bonos (plazo CI) ──────────────────────────────────────────────────────
+
+  # - symbol:    AL30
+  #   plazo:     "CI"
+  #   tick_size: 0.01
+  #   timeframes: [1m, 5m, 30m, 1d]
+
+  # ── Limitar a los activos que tengas activos en e-trader ─────────────────
+  # El MDS suscribe un item DDE por campo por simbolo (8 campos confirmados).
+  # Con 20 simbolos: 20 x 8 = 160 items DDE en polling simultaneo.
+  # Maximo recomendado v1: 20 simbolos.
+
+  

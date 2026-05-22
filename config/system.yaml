@@ -1,0 +1,49 @@
+# Configuracion del sistema MDS.
+# Todos estos valores pueden sobreescribirse con variables de entorno.
+# Ver README.md para la lista completa de variables de entorno.
+
+server:
+  host:  "0.0.0.0"
+  port:  8001          # distinto al 8000 del detector de regimenes
+  # Mensajes en queue por cliente WebSocket.
+  # Si el cliente es lento y la queue se llena, descartamos el mensaje mas antiguo.
+  ws_queue_size: 500
+  # Barras del cache enviadas al cliente al conectarse (historial inicial).
+  initial_bars:  200
+
+bar_builder:
+  # Barras en memoria por (symbol, timeframe).
+  cache_size:  1000
+  # Emitir barras de gap (O=H=L=C=prev_close, vol=0) para mantener continuidad.
+  fill_gaps:   true
+
+bar_clock:
+  # Frecuencia del heartbeat en segundos.
+  # Debe ser menor al timeframe minimo soportado (1m = 60s).
+  # 0.5s permite barras de 15s y 30s si se agregan en el futuro.
+  interval_secs: 0.5
+
+persistence:
+  enabled:        true
+  base_path:      "data/"
+  # Flush del buffer de ticks cada N ticks o cada T segundos (lo que ocurra primero).
+  tick_flush_n:   100
+  tick_flush_s:   5.0
+  # Flush del buffer de barras.
+  bar_flush_n:    50
+  bar_flush_s:    10.0
+  # El book L2 no esta disponible via DDE — desactivado.
+  write_book:     false
+
+monitoring:
+  # Segundos sin datos antes de marcar una fuente como stale.
+  stale_secs:       60.0
+  # Frecuencia del chequeo de stale en segundos.
+  stale_check_secs: 10.0
+
+logging:
+  level:    "INFO"      # DEBUG | INFO | WARNING | ERROR
+  # Para logear a archivo agregar: file: "logs/mds.log"
+  format:   "%(asctime)s  %(levelname)-8s  %(name)s  %(message)s"
+
+  

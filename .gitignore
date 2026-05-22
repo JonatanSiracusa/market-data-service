@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+venv/
+env/
+.venv/
+.venv_dev/
+
+
+# Credenciales y configuracion local
+.env
+*.env
+config/sources.yaml
+
+# Data files (only within data subdirectories) and runtime-generated data
+data/ticks/
+data/bars/
+data/orderflow/
+data/footprint/
+data/replay/
+data/
+docs_raw/
+mds/
+
+
+# Git msgs
+commit_msg.txt
+
+# Imágenes generadas
+*.png
+vp_*.png
+*.svg
+*.jpg
+
+# Variables de entorno
+.env
+*.env
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+*.swp
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
